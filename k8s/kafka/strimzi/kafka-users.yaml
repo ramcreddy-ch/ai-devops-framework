@@ -1,0 +1,114 @@
+# ============================================================
+# Kafka Users with ACLs
+# ============================================================
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaUser
+metadata:
+  name: app-producer
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  authentication:
+    type: tls
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: events
+          patternType: literal
+        operations: [Write, Describe]
+      - resource:
+          type: topic
+          name: commands
+          patternType: literal
+        operations: [Write, Describe]
+      - resource:
+          type: topic
+          name: metrics
+          patternType: literal
+        operations: [Write, Describe]
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaUser
+metadata:
+  name: app-consumer
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  authentication:
+    type: tls
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: events
+          patternType: literal
+        operations: [Read, Describe]
+      - resource:
+          type: topic
+          name: commands
+          patternType: literal
+        operations: [Read, Describe]
+      - resource:
+          type: group
+          name: app-consumer-group
+          patternType: prefix
+        operations: [Read]
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaUser
+metadata:
+  name: monitoring-user
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  authentication:
+    type: tls
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: "*"
+          patternType: literal
+        operations: [Describe]
+      - resource:
+          type: group
+          name: "*"
+          patternType: literal
+        operations: [Describe]
+      - resource:
+          type: cluster
+        operations: [Describe]
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaUser
+metadata:
+  name: admin
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  authentication:
+    type: tls
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: "*"
+          patternType: literal
+        operations: [All]
+      - resource:
+          type: group
+          name: "*"
+          patternType: literal
+        operations: [All]
+      - resource:
+          type: cluster
+        operations: [All]

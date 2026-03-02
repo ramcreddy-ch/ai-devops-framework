@@ -1,0 +1,67 @@
+# ============================================================
+# HashiCorp Vault — Integration Configuration
+# ============================================================
+# Vault Agent Injector for Kubernetes
+# Injects secrets as files into pod containers
+# ============================================================
+
+# --- Vault Helm Values ---
+# Install: helm install vault hashicorp/vault -n vault -f vault-values.yaml
+
+global:
+  enabled: true
+  tlsDisable: false
+
+server:
+  enabled: false  # Use external Vault
+
+injector:
+  enabled: true
+  replicas: 2
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+---
+# --- Vault Auth Configuration (apply via vault CLI) ---
+# vault auth enable kubernetes
+# vault write auth/kubernetes/config \
+#     kubernetes_host="https://$KUBERNETES_PORT_443_TCP_ADDR:443" \
+#     token_reviewer_jwt="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
+#     kubernetes_ca_cert="$(cat /var/run/secrets/kubernetes.io/serviceaccount/ca.crt)"
+
+# --- Vault Policies ---
+# vault policy write kafka-secrets - <<EOF
+# path "secret/data/kafka/*" {
+#   capabilities = ["read"]
+# }
+# EOF
+
+# vault policy write monitoring-secrets - <<EOF
+# path "secret/data/monitoring/*" {
+#   capabilities = ["read"]
+# }
+# EOF
+
+# --- Vault Roles ---
+# vault write auth/kubernetes/role/kafka-app \
+#     bound_service_account_names=kafka-app \
+#     bound_service_account_namespaces=kafka \
+#     policies=kafka-secrets \
+#     ttl=24h
+
+# --- Example Pod Annotations ---
+# metadata:
+#   annotations:
+#     vault.hashicorp.com/agent-inject: "true"
+#     vault.hashicorp.com/role: "kafka-app"
+#     vault.hashicorp.com/agent-inject-secret-kafka-creds: "secret/data/kafka/credentials"
+#     vault.hashicorp.com/agent-inject-template-kafka-creds: |
+#       {{- with secret "secret/data/kafka/credentials" -}}
+#       KAFKA_USERNAME={{ .Data.data.username }}
+#       KAFKA_PASSWORD={{ .Data.data.password }}
+#       {{- end -}}

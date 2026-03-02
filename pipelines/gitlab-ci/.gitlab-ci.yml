@@ -1,0 +1,173 @@
+# ============================================================
+# GitLab CI — Full Infrastructure Pipeline
+# ============================================================
+stages:
+  - validate
+  - security
+  - plan
+  - apply
+  - deploy
+  - verify
+
+variables:
+  TF_VERSION: "1.5.7"
+  PROVIDER: "aws"
+  ENVIRONMENT: "dev"
+  TF_DIR: "infra/${PROVIDER}"
+  TF_VARS: "infra/environments/${ENVIRONMENT}.tfvars"
+  TF_IN_AUTOMATION: "true"
+
+.terraform_base: &terraform_base
+  image:
+    name: hashicorp/terraform:${TF_VERSION}
+    entrypoint: [""]
+  before_script:
+    - cd ${TF_DIR}
+    - terraform init
+
+# ---- Validate Stage ----
+terraform-fmt:
+  stage: validate
+  image:
+    name: hashicorp/terraform:${TF_VERSION}
+    entrypoint: [""]
+  script:
+    - terraform fmt -check -recursive .
+  allow_failure: false
+
+terraform-validate:
+  <<: *terraform_base
+  stage: validate
+  script:
+    - terraform validate
+
+yaml-lint:
+  stage: validate
+  image: python:3.11-slim
+  script:
+    - pip install yamllint
+    - yamllint -d relaxed k8s/ monitoring/
+  allow_failure: true
+
+# ---- Security Stage ----
+tfsec:
+  stage: security
+  image:
+    name: aquasec/tfsec:latest
+    entrypoint: [""]
+  script:
+    - tfsec ${TF_DIR} --format sarif --out tfsec.sarif || true
+  artifacts:
+    reports:
+      sast: tfsec.sarif
+    when: always
+
+checkov:
+  stage: security
+  image:
+    name: bridgecrew/checkov:latest
+    entrypoint: [""]
+  script:
+    - checkov -d ${TF_DIR} --output junitxml --output-file-path checkov-results/ || true
+  artifacts:
+    reports:
+      junit: checkov-results/*.xml
+    when: always
+
+trivy-config:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy config ${TF_DIR} --exit-code 0 --severity HIGH,CRITICAL
+    - trivy config k8s/ --exit-code 0 --severity HIGH,CRITICAL
+
+# ---- Plan Stage ----
+terraform-plan:
+  <<: *terraform_base
+  stage: plan
+  script:
+    - terraform plan -var-file=../../${TF_VARS} -out=tfplan -input=false
+  artifacts:
+    paths:
+      - ${TF_DIR}/tfplan
+    expire_in: 1 hour
+  needs:
+    - terraform-validate
+    - tfsec
+    - checkov
+
+# ---- Apply Stage ----
+terraform-apply:
+  <<: *terraform_base
+  stage: apply
+  script:
+    - terraform apply -auto-approve tfplan
+  dependencies:
+    - terraform-plan
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+    - when: never
+  environment:
+    name: ${ENVIRONMENT}
+
+# ---- Deploy Stage ----
+deploy-kafka:
+  stage: deploy
+  image:
+    name: bitnami/kubectl:1.29
+    entrypoint: [""]
+  script:
+    - kubectl apply -f k8s/namespaces/
+    - kubectl apply -f k8s/rbac/
+    - kubectl apply -f k8s/network-policies/
+    - kubectl apply -f k8s/kafka/strimzi/operator.yaml
+    - sleep 30
+    - kubectl apply -f k8s/kafka/strimzi/kafka-cluster.yaml
+    - kubectl apply -f k8s/kafka/strimzi/kafka-topics.yaml
+    - kubectl apply -f k8s/kafka/strimzi/kafka-users.yaml
+  needs:
+    - terraform-apply
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  environment:
+    name: ${ENVIRONMENT}
+
+deploy-monitoring:
+  stage: deploy
+  image:
+    name: alpine/helm:3.14
+    entrypoint: [""]
+  script:
+    - helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+    - helm repo update
+    - helm upgrade --install prometheus prometheus-community/kube-prometheus-stack
+        -n monitoring --create-namespace
+        -f monitoring/prometheus/values.yaml
+    - kubectl apply -f monitoring/prometheus/kafka-rules.yaml
+    - kubectl apply -f monitoring/alerting/
+  needs:
+    - terraform-apply
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  environment:
+    name: ${ENVIRONMENT}
+
+# ---- Verify Stage ----
+smoke-test:
+  stage: verify
+  image:
+    name: bitnami/kubectl:1.29
+    entrypoint: [""]
+  script:
+    - kubectl get kafka,kafkatopic -n kafka
+    - kubectl get pods -n monitoring
+    - kubectl wait kafka/ai-devops-kafka --for=condition=Ready --timeout=300s -n kafka || true
+  needs:
+    - deploy-kafka
+    - deploy-monitoring
+  allow_failure: true

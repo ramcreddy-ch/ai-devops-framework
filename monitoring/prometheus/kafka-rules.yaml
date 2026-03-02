@@ -1,0 +1,88 @@
+# ============================================================
+# Prometheus Rules — Kafka Alerts
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kafka-rules
+  namespace: monitoring
+  labels:
+    role: alert-rules
+    release: prometheus
+spec:
+  groups:
+    - name: kafka.broker
+      rules:
+        - alert: KafkaBrokerDown
+          expr: kafka_server_replicamanager_leadercount == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kafka broker has no leader partitions"
+            description: "Broker {{ $labels.instance }} has 0 leader partitions for 2 minutes."
+
+        - alert: KafkaUnderReplicatedPartitions
+          expr: kafka_server_replicamanager_underreplicatedpartitions > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Under-replicated partitions detected"
+            description: "{{ $value }} under-replicated partitions on {{ $labels.instance }}."
+
+        - alert: KafkaOfflinePartitions
+          expr: kafka_controller_kafkacontroller_offlinepartitionscount > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Offline partitions detected"
+            description: "{{ $value }} offline partitions on {{ $labels.instance }}."
+
+        - alert: KafkaActiveControllerCount
+          expr: sum(kafka_controller_kafkacontroller_activecontrollercount) != 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kafka cluster has {{ $value }} active controllers"
+            description: "There should be exactly 1 active controller."
+
+    - name: kafka.consumer
+      rules:
+        - alert: KafkaConsumerLagHigh
+          expr: kafka_consumergroup_lag > 10000
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High consumer lag"
+            description: "Consumer group {{ $labels.consumergroup }} topic {{ $labels.topic }} partition {{ $labels.partition }} lag is {{ $value }}."
+
+        - alert: KafkaConsumerLagCritical
+          expr: kafka_consumergroup_lag > 100000
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Critical consumer lag"
+            description: "Consumer group {{ $labels.consumergroup }} lag is {{ $value }}."
+
+    - name: kafka.storage
+      rules:
+        - alert: KafkaDiskUsageHigh
+          expr: (kafka_log_log_size / kafka_log_log_logendoffset) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Kafka disk usage above 80%"
+
+        - alert: KafkaLogSegmentGrowing
+          expr: rate(kafka_log_log_size[1h]) > 1073741824
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Kafka log growing faster than 1GB/hour"

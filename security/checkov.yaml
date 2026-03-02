@@ -1,0 +1,17 @@
+# ============================================================
+# Checkov Configuration
+# ============================================================
+compact: true
+framework:
+  - terraform
+  - kubernetes
+  - helm
+
+skip-check:
+  - CKV_AWS_18    # S3 access logging (handled separately)
+  - CKV_AWS_145   # S3 KMS encryption (using SSE-S3)
+
+soft-fail-on:
+  - CKV_AWS_79    # IMDSv2 (EKS manages this)
+
+output: cli

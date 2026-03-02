@@ -1,0 +1,59 @@
+# ============================================================
+# Kafka MirrorMaker2 — Disaster Recovery Replication
+# ============================================================
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaMirrorMaker2
+metadata:
+  name: ai-devops-mirror
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  version: 3.7.0
+  replicas: 2
+  connectCluster: target
+  clusters:
+    - alias: source
+      bootstrapServers: source-kafka-bootstrap:9093
+      tls:
+        trustedCertificates:
+          - secretName: source-cluster-ca-cert
+            certificate: ca.crt
+    - alias: target
+      bootstrapServers: ai-devops-kafka-kafka-bootstrap:9093
+      tls:
+        trustedCertificates:
+          - secretName: ai-devops-kafka-cluster-ca-cert
+            certificate: ca.crt
+      config:
+        config.storage.replication.factor: 3
+        offset.storage.replication.factor: 3
+        status.storage.replication.factor: 3
+  mirrors:
+    - sourceCluster: source
+      targetCluster: target
+      sourceConnector:
+        config:
+          replication.factor: 3
+          offset-syncs.topic.replication.factor: 3
+          sync.topic.acls.enabled: false
+          refresh.topics.interval.seconds: 60
+        tasksMax: 4
+      heartbeatConnector:
+        config:
+          heartbeats.topic.replication.factor: 3
+      checkpointConnector:
+        config:
+          checkpoints.topic.replication.factor: 3
+          sync.group.offsets.enabled: true
+          sync.group.offsets.interval.seconds: 60
+        tasksMax: 2
+      topicsPattern: "events|commands|audit-log"
+      groupsPattern: ".*"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 2Gi

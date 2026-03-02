@@ -1,0 +1,252 @@
+// ============================================================
+// Jenkinsfile — Multi-Stage Infrastructure Pipeline
+// ============================================================
+// Stages: Lint → Security Scan → Plan → Approval → Apply → Deploy → Smoke Test
+// ============================================================
+
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+                apiVersion: v1
+                kind: Pod
+                spec:
+                  serviceAccountName: cicd-deployer
+                  containers:
+                    - name: terraform
+                      image: hashicorp/terraform:1.5.7
+                      command: ['cat']
+                      tty: true
+                    - name: kubectl
+                      image: bitnami/kubectl:1.29
+                      command: ['cat']
+                      tty: true
+                    - name: security
+                      image: aquasec/trivy:latest
+                      command: ['cat']
+                      tty: true
+            '''
+        }
+    }
+
+    parameters {
+        choice(name: 'ENVIRONMENT', choices: ['dev', 'staging', 'prod'], description: 'Target environment')
+        choice(name: 'PROVIDER', choices: ['aws', 'gcp', 'azure'], description: 'Cloud provider')
+        choice(name: 'ACTION', choices: ['plan', 'apply', 'destroy'], description: 'Terraform action')
+        booleanParam(name: 'DEPLOY_KAFKA', defaultValue: true, description: 'Deploy Kafka on K8s')
+        booleanParam(name: 'DEPLOY_MONITORING', defaultValue: true, description: 'Deploy monitoring stack')
+    }
+
+    environment {
+        TF_DIR     = "infra/${params.PROVIDER}"
+        TF_VARS    = "infra/environments/${params.ENVIRONMENT}.tfvars"
+        TF_IN_AUTOMATION = 'true'
+    }
+
+    options {
+        timeout(time: 60, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Lint & Validate') {
+            parallel {
+                stage('Terraform Format') {
+                    steps {
+                        container('terraform') {
+                            sh 'terraform fmt -check -recursive .'
+                        }
+                    }
+                }
+                stage('Terraform Validate') {
+                    steps {
+                        container('terraform') {
+                            dir("${TF_DIR}") {
+                                sh 'terraform init -backend=false'
+                                sh 'terraform validate'
+                            }
+                        }
+                    }
+                }
+                stage('YAML Lint') {
+                    steps {
+                        sh 'find k8s/ monitoring/ -name "*.yaml" -exec yamllint -d relaxed {} \\; || true'
+                    }
+                }
+            }
+        }
+
+        stage('Security Scan') {
+            parallel {
+                stage('tfsec') {
+                    steps {
+                        container('security') {
+                            sh "tfsec ${TF_DIR} --format json --out tfsec-results.json || true"
+                        }
+                    }
+                }
+                stage('Checkov') {
+                    steps {
+                        sh "checkov -d ${TF_DIR} --output junitxml --output-file checkov-results.xml || true"
+                    }
+                }
+                stage('Trivy Config') {
+                    steps {
+                        container('security') {
+                            sh "trivy config ${TF_DIR} --exit-code 0 --severity HIGH,CRITICAL"
+                            sh "trivy config k8s/ --exit-code 0 --severity HIGH,CRITICAL"
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    publishHTML(target: [
+                        reportDir: '.',
+                        reportFiles: 'tfsec-results.json',
+                        reportName: 'tfsec Report'
+                    ])
+                    junit allowEmptyResults: true, testResults: 'checkov-results.xml'
+                }
+            }
+        }
+
+        stage('Terraform Init') {
+            steps {
+                container('terraform') {
+                    dir("${TF_DIR}") {
+                        sh 'terraform init'
+                    }
+                }
+            }
+        }
+
+        stage('Terraform Plan') {
+            steps {
+                container('terraform') {
+                    dir("${TF_DIR}") {
+                        sh "terraform plan -var-file=../../${TF_VARS} -out=tfplan -input=false"
+                    }
+                }
+            }
+        }
+
+        stage('Approval') {
+            when {
+                expression { params.ACTION == 'apply' && params.ENVIRONMENT == 'prod' }
+            }
+            steps {
+                input message: "Deploy to PRODUCTION ${params.PROVIDER}?",
+                      ok: 'Approve',
+                      submitter: 'platform-admins'
+            }
+        }
+
+        stage('Terraform Apply') {
+            when {
+                expression { params.ACTION == 'apply' }
+            }
+            steps {
+                container('terraform') {
+                    dir("${TF_DIR}") {
+                        sh 'terraform apply -auto-approve tfplan'
+                    }
+                }
+            }
+        }
+
+        stage('Configure kubectl') {
+            when {
+                expression { params.ACTION == 'apply' && (params.DEPLOY_KAFKA || params.DEPLOY_MONITORING) }
+            }
+            steps {
+                container('kubectl') {
+                    script {
+                        if (params.PROVIDER == 'aws') {
+                            sh "aws eks update-kubeconfig --name ai-devops-platform-${params.ENVIRONMENT} --region us-east-1"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy Kafka') {
+            when {
+                expression { params.ACTION == 'apply' && params.DEPLOY_KAFKA }
+            }
+            steps {
+                container('kubectl') {
+                    sh 'kubectl apply -f k8s/namespaces/namespaces.yaml'
+                    sh 'kubectl apply -f k8s/rbac/'
+                    sh 'kubectl apply -f k8s/network-policies/'
+                    sh 'kubectl apply -f k8s/kafka/strimzi/operator.yaml'
+                    sh 'sleep 30'
+                    sh 'kubectl apply -f k8s/kafka/strimzi/kafka-cluster.yaml'
+                    sh 'kubectl apply -f k8s/kafka/strimzi/kafka-topics.yaml'
+                    sh 'kubectl apply -f k8s/kafka/strimzi/kafka-users.yaml'
+                }
+            }
+        }
+
+        stage('Deploy Monitoring') {
+            when {
+                expression { params.ACTION == 'apply' && params.DEPLOY_MONITORING }
+            }
+            steps {
+                container('kubectl') {
+                    sh '''
+                        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+                        helm repo update
+                        helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+                            -n monitoring --create-namespace \
+                            -f monitoring/prometheus/values.yaml
+                        kubectl apply -f monitoring/prometheus/kafka-rules.yaml
+                        kubectl apply -f monitoring/alerting/
+                    '''
+                }
+            }
+        }
+
+        stage('Smoke Test') {
+            when {
+                expression { params.ACTION == 'apply' }
+            }
+            steps {
+                container('kubectl') {
+                    sh '''
+                        echo "--- Checking Kafka Cluster Status ---"
+                        kubectl wait kafka/ai-devops-kafka --for=condition=Ready --timeout=300s -n kafka || true
+                        kubectl get kafka -n kafka
+                        kubectl get kafkatopic -n kafka
+                        echo "--- Checking Monitoring ---"
+                        kubectl get pods -n monitoring
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            slackSend channel: '#platform-deployments',
+                      color: 'good',
+                      message: "✅ ${params.ENVIRONMENT}/${params.PROVIDER} deployment succeeded - ${env.BUILD_URL}"
+        }
+        failure {
+            slackSend channel: '#platform-deployments',
+                      color: 'danger',
+                      message: "❌ ${params.ENVIRONMENT}/${params.PROVIDER} deployment failed - ${env.BUILD_URL}"
+        }
+        always {
+            cleanWs()
+        }
+    }
+}

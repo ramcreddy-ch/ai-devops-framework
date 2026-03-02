@@ -1,0 +1,193 @@
+{
+    "description": "Kubernetes Cluster Health — Nodes, Pods, Deployments",
+    "editable": true,
+    "panels": [
+        {
+            "title": "Cluster Nodes",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 0,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "count(kube_node_info)"
+                }
+            ]
+        },
+        {
+            "title": "Ready Nodes",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 4,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(kube_node_status_condition{condition='Ready',status='true'})"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "value": 0,
+                                "color": "red"
+                            },
+                            {
+                                "value": 1,
+                                "color": "green"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "Running Pods",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 8,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(kube_pod_status_phase{phase='Running'})"
+                }
+            ]
+        },
+        {
+            "title": "Failed Pods",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 12,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(kube_pod_status_phase{phase='Failed'})"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "value": 0,
+                                "color": "green"
+                            },
+                            {
+                                "value": 1,
+                                "color": "red"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "CPU Usage by Node",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 4
+            },
+            "targets": [
+                {
+                    "expr": "1 - avg by(instance)(rate(node_cpu_seconds_total{mode='idle'}[5m]))",
+                    "legendFormat": "{{ instance }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "max": 1
+                }
+            }
+        },
+        {
+            "title": "Memory Usage by Node",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 4
+            },
+            "targets": [
+                {
+                    "expr": "1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+                    "legendFormat": "{{ instance }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "max": 1
+                }
+            }
+        },
+        {
+            "title": "Pod Restarts (last 1h)",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "increase(kube_pod_container_status_restarts_total[1h]) > 0",
+                    "legendFormat": "{{ namespace }}/{{ pod }}"
+                }
+            ]
+        },
+        {
+            "title": "PVC Usage",
+            "type": "bargauge",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes",
+                    "legendFormat": "{{ namespace }}/{{ persistentvolumeclaim }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "max": 1
+                }
+            }
+        }
+    ],
+    "schemaVersion": 39,
+    "tags": [
+        "kubernetes",
+        "cluster",
+        "ai-devops"
+    ],
+    "time": {
+        "from": "now-1h",
+        "to": "now"
+    },
+    "title": "Kubernetes Cluster Health",
+    "uid": "k8s-cluster-health",
+    "version": 1
+}

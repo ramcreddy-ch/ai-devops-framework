@@ -1,0 +1,82 @@
+# ============================================================
+# Kafka Topics
+# ============================================================
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: events
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    retention.ms: 604800000        # 7 days
+    segment.bytes: 1073741824      # 1 GB
+    cleanup.policy: delete
+    min.insync.replicas: 2
+    compression.type: lz4
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: commands
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    cleanup.policy: delete
+    min.insync.replicas: 2
+    compression.type: lz4
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: dead-letter
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  partitions: 3
+  replicas: 3
+  config:
+    retention.ms: 2592000000      # 30 days
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: audit-log
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 7776000000      # 90 days
+    cleanup.policy: delete
+    min.insync.replicas: 2
+    compression.type: zstd
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: metrics
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: ai-devops-kafka
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    retention.ms: 259200000       # 3 days
+    cleanup.policy: delete
+    min.insync.replicas: 2
+    compression.type: lz4

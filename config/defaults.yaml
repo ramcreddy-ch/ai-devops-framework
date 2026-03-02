@@ -1,0 +1,143 @@
+# ============================================================
+# AI DevOps Framework — Default Configuration
+# ============================================================
+# Override these values via CLI flags or environment-specific
+# tfvars files in infra/environments/
+# ============================================================
+
+project:
+  name: "ai-devops-platform"
+  owner: "platform-team"
+  cost_center: "engineering"
+
+# --- Cloud Provider -----------------------------------------------
+cloud_provider: aws            # aws | gcp | azure
+region: us-east-1
+secondary_region: us-west-2    # For DR / multi-region
+environment: dev               # dev | staging | prod
+
+# --- Networking ---------------------------------------------------
+networking:
+  vpc_cidr: "10.0.0.0/16"
+  public_subnets:
+    - "10.0.1.0/24"
+    - "10.0.2.0/24"
+    - "10.0.3.0/24"
+  private_subnets:
+    - "10.0.11.0/24"
+    - "10.0.12.0/24"
+    - "10.0.13.0/24"
+  enable_nat_gateway: true
+  single_nat_gateway: false    # false = HA (one per AZ)
+
+# --- Kubernetes ---------------------------------------------------
+kubernetes:
+  enabled: true
+  version: "1.29"
+  node_groups:
+    system:
+      instance_type: t3.large
+      min_size: 2
+      max_size: 4
+      desired_size: 2
+    kafka:
+      instance_type: r5.xlarge
+      min_size: 3
+      max_size: 6
+      desired_size: 3
+      labels:
+        workload: kafka
+      taints:
+        - key: dedicated
+          value: kafka
+          effect: NoSchedule
+    monitoring:
+      instance_type: t3.xlarge
+      min_size: 2
+      max_size: 3
+      desired_size: 2
+      labels:
+        workload: monitoring
+
+# --- Kafka --------------------------------------------------------
+kafka:
+  enabled: true
+  deployment_mode: strimzi      # strimzi | msk | confluent
+  mode: kraft                   # kraft | zookeeper
+  version: "3.7.0"
+  brokers: 3
+  replication_factor: 3
+  default_partitions: 12
+  min_insync_replicas: 2
+  log_retention_hours: 168      # 7 days
+  log_segment_bytes: 1073741824 # 1 GB
+  auto_create_topics: false
+  jvm_heap: "4g"
+  storage:
+    size: "500Gi"
+    class: "gp3"
+  topics:
+    - name: "events"
+      partitions: 12
+      replication: 3
+    - name: "commands"
+      partitions: 6
+      replication: 3
+    - name: "dead-letter"
+      partitions: 3
+      replication: 3
+  monitoring:
+    jmx_enabled: true
+    metrics_port: 9404
+
+# --- CI/CD --------------------------------------------------------
+cicd:
+  platform: github-actions     # jenkins | github-actions | gitlab-ci
+  docker_registry: "ghcr.io"
+  enable_security_scanning: true
+  enable_container_scanning: true
+  terraform_version: "1.5.7"
+  environments:
+    - dev
+    - staging
+    - prod
+  approval_required:
+    staging: false
+    prod: true
+
+# --- Security -----------------------------------------------------
+security:
+  enable_tfsec: true
+  enable_checkov: true
+  enable_trivy: true
+  enable_opa: true
+  enable_vault: true
+  vault_address: "https://vault.example.com"
+  pod_security_standard: restricted  # privileged | baseline | restricted
+
+# --- Monitoring ---------------------------------------------------
+monitoring:
+  prometheus:
+    enabled: true
+    retention: "30d"
+    storage_size: "100Gi"
+  grafana:
+    enabled: true
+    admin_password: "CHANGE_ME"   # Override via Vault/secret
+  elk:
+    enabled: true
+    elasticsearch:
+      replicas: 3
+      storage_size: "200Gi"
+  alerting:
+    slack_webhook: ""
+    pagerduty_key: ""
+    email: "ops-team@example.com"
+
+# --- Tags ---------------------------------------------------------
+tags:
+  Environment: "dev"
+  ManagedBy: "terraform"
+  Project: "ai-devops-platform"
+  Team: "platform-engineering"
+  CostCenter: "engineering"

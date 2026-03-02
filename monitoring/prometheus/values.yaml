@@ -1,0 +1,144 @@
+# ============================================================
+# Kube-Prometheus-Stack — Helm Values
+# ============================================================
+# Install: helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+#          -n monitoring -f values.yaml
+# ============================================================
+
+fullnameOverride: prometheus
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    retentionSize: "90GB"
+    replicas: 2
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 100Gi
+    nodeSelector:
+      workload: monitoring
+    ruleSelector:
+      matchLabels:
+        role: alert-rules
+    serviceMonitorSelector:
+      matchLabels:
+        release: prometheus
+    podMonitorSelector:
+      matchLabels:
+        release: prometheus
+    additionalScrapeConfigs:
+      - job_name: kafka-metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [kafka]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: true
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            target_label: __address__
+            regex: (.+)
+            replacement: $1:9404
+
+grafana:
+  enabled: true
+  replicas: 2
+  adminPassword: "CHANGE_ME"
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClassName: gp3
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: custom
+          orgId: 1
+          folder: "AI DevOps"
+          type: file
+          disableDeletion: true
+          updateIntervalSeconds: 30
+          options:
+            path: /var/lib/grafana/dashboards/custom
+  dashboardsConfigMaps:
+    custom: grafana-kafka-dashboard
+  nodeSelector:
+    workload: monitoring
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ['alertname', 'namespace', 'severity']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      receiver: 'default'
+      routes:
+        - matchers:
+            - severity=critical
+          receiver: 'pagerduty'
+          continue: true
+        - matchers:
+            - severity=warning
+          receiver: 'slack'
+    receivers:
+      - name: 'default'
+        webhook_configs: []
+      - name: 'slack'
+        slack_configs:
+          - api_url: 'https://hooks.slack.com/services/YOUR/WEBHOOK/URL'
+            channel: '#platform-alerts'
+            send_resolved: true
+            title: '{{ .GroupLabels.alertname }}'
+            text: >-
+              {{ range .Alerts }}
+              *{{ .Labels.severity | toUpper }}* — {{ .Annotations.summary }}
+              {{ .Annotations.description }}
+              {{ end }}
+      - name: 'pagerduty'
+        pagerduty_configs:
+          - service_key: 'YOUR_PAGERDUTY_KEY'
+            severity: '{{ .CommonLabels.severity }}'
+
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true

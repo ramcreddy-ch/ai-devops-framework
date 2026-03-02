@@ -1,0 +1,44 @@
+# ============================================================
+# Alerting Rules — Kafka, Infrastructure, Pipeline
+# ============================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pipeline-alerts
+  namespace: monitoring
+  labels:
+    role: alert-rules
+    release: prometheus
+spec:
+  groups:
+    - name: cicd.pipeline
+      rules:
+        - alert: PipelineFailureRateHigh
+          expr: |
+            (
+              sum(rate(cicd_pipeline_runs_total{status="failed"}[1h]))
+              /
+              sum(rate(cicd_pipeline_runs_total[1h]))
+            ) > 0.3
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pipeline failure rate exceeds 30%"
+            description: "CI/CD pipeline failure rate is {{ $value | humanizePercentage }}."
+
+        - alert: DeploymentRollbackDetected
+          expr: kube_deployment_status_observed_generation < kube_deployment_metadata_generation
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment rollback detected for {{ $labels.deployment }}"
+
+        - alert: HelmReleaseNotReady
+          expr: helm_release_status{status!="deployed"} == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Helm release {{ $labels.release }} is not in deployed state"

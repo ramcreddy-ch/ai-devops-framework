@@ -1,0 +1,265 @@
+{
+    "annotations": {
+        "list": []
+    },
+    "description": "Kafka Cluster Overview — Brokers, Topics, Consumer Groups",
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 1,
+    "links": [],
+    "panels": [
+        {
+            "title": "Active Brokers",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 0,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "count(kafka_server_replicamanager_leadercount)",
+                    "legendFormat": ""
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "value": 0,
+                                "color": "red"
+                            },
+                            {
+                                "value": 3,
+                                "color": "green"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "Under-Replicated Partitions",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 4,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(kafka_server_replicamanager_underreplicatedpartitions)"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "value": 0,
+                                "color": "green"
+                            },
+                            {
+                                "value": 1,
+                                "color": "red"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "Active Controller",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 8,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(kafka_controller_kafkacontroller_activecontrollercount)"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "value": 0,
+                                "color": "red"
+                            },
+                            {
+                                "value": 1,
+                                "color": "green"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "Total Topics",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 12,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "count(count by (topic)(kafka_log_log_size))"
+                }
+            ]
+        },
+        {
+            "title": "Messages In/sec",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 4
+            },
+            "targets": [
+                {
+                    "expr": "sum(rate(kafka_server_brokertopicmetrics_messagesin_total[5m])) by (topic)",
+                    "legendFormat": "{{ topic }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "msg/s"
+                }
+            }
+        },
+        {
+            "title": "Bytes In/Out per Broker",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 4
+            },
+            "targets": [
+                {
+                    "expr": "sum(rate(kafka_server_brokertopicmetrics_bytesinpersec_count[5m])) by (instance)",
+                    "legendFormat": "In — {{ instance }}"
+                },
+                {
+                    "expr": "sum(rate(kafka_server_brokertopicmetrics_bytesoutpersec_count[5m])) by (instance)",
+                    "legendFormat": "Out — {{ instance }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "Bps"
+                }
+            }
+        },
+        {
+            "title": "Consumer Group Lag",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "sum(kafka_consumergroup_lag) by (consumergroup, topic)",
+                    "legendFormat": "{{ consumergroup }} — {{ topic }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short"
+                }
+            }
+        },
+        {
+            "title": "Request Latency (p99)",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "histogram_quantile(0.99, sum(rate(kafka_network_requestmetrics_totaltimems_bucket[5m])) by (le, request))",
+                    "legendFormat": "{{ request }}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "ms"
+                }
+            }
+        },
+        {
+            "title": "Partition Distribution",
+            "type": "bargauge",
+            "gridPos": {
+                "h": 6,
+                "w": 12,
+                "x": 0,
+                "y": 20
+            },
+            "targets": [
+                {
+                    "expr": "kafka_server_replicamanager_leadercount",
+                    "legendFormat": "{{ instance }}"
+                }
+            ]
+        },
+        {
+            "title": "ISR Shrink Rate",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 6,
+                "w": 12,
+                "x": 12,
+                "y": 20
+            },
+            "targets": [
+                {
+                    "expr": "rate(kafka_server_replicamanager_isrshrinks_total[5m])",
+                    "legendFormat": "{{ instance }}"
+                }
+            ]
+        }
+    ],
+    "schemaVersion": 39,
+    "tags": [
+        "kafka",
+        "streaming",
+        "ai-devops"
+    ],
+    "templating": {
+        "list": [
+            {
+                "name": "datasource",
+                "type": "datasource",
+                "query": "prometheus"
+            }
+        ]
+    },
+    "time": {
+        "from": "now-1h",
+        "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "",
+    "title": "Kafka Cluster Overview",
+    "uid": "kafka-overview",
+    "version": 1
+}

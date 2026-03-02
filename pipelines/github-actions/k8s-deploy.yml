@@ -1,0 +1,89 @@
+# ============================================================
+# GitHub Actions — Kubernetes Deployment
+# ============================================================
+name: "Deploy — Kubernetes"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "dev"
+        type: choice
+        options: [dev, staging, prod]
+      deploy_kafka:
+        description: "Deploy Kafka"
+        type: boolean
+        default: true
+      deploy_monitoring:
+        description: "Deploy Monitoring"
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: "Deploy to ${{ github.event.inputs.environment }}"
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: azure/setup-kubectl@v3
+      - uses: azure/setup-helm@v3
+
+      - name: Configure kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --name ai-devops-platform-${{ github.event.inputs.environment }} \
+            --region us-east-1
+
+      - name: Deploy Base Resources
+        run: |
+          kubectl apply -f k8s/namespaces/
+          kubectl apply -f k8s/rbac/
+          kubectl apply -f k8s/network-policies/
+          kubectl apply -f k8s/pod-security/
+
+      - name: Deploy Kafka
+        if: github.event.inputs.deploy_kafka == 'true'
+        run: |
+          kubectl apply -f k8s/kafka/strimzi/operator.yaml
+          echo "Waiting for Strimzi operator..."
+          kubectl wait deployment/strimzi-cluster-operator \
+            --for=condition=available --timeout=120s -n kafka
+          kubectl apply -f k8s/kafka/strimzi/kafka-cluster.yaml
+          kubectl apply -f k8s/kafka/strimzi/kafka-topics.yaml
+          kubectl apply -f k8s/kafka/strimzi/kafka-users.yaml
+
+      - name: Deploy Monitoring
+        if: github.event.inputs.deploy_monitoring == 'true'
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo update
+          helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+            -n monitoring --create-namespace \
+            -f monitoring/prometheus/values.yaml
+          kubectl apply -f monitoring/prometheus/kafka-rules.yaml
+          kubectl apply -f monitoring/prometheus/infra-rules.yaml
+          kubectl apply -f monitoring/alerting/
+
+      - name: Verification
+        run: |
+          echo "=== Cluster Status ==="
+          kubectl get nodes
+          echo "=== Kafka Status ==="
+          kubectl get kafka,kafkatopic -n kafka 2>/dev/null || echo "Kafka not deployed"
+          echo "=== Monitoring Status ==="
+          kubectl get pods -n monitoring 2>/dev/null || echo "Monitoring not deployed"

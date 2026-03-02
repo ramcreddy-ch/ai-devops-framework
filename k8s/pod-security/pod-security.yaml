@@ -1,0 +1,84 @@
+# ============================================================
+# Pod Security Standards — Restricted Profile
+# ============================================================
+# Applied via namespace labels (PSA) and OPA policies.
+# This file documents the standards and provides a
+# ResourceQuota + LimitRange for defense-in-depth.
+# ============================================================
+
+# --- LimitRange for Kafka namespace ---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: kafka
+spec:
+  limits:
+    - default:
+        cpu: "2"
+        memory: "4Gi"
+      defaultRequest:
+        cpu: "500m"
+        memory: "1Gi"
+      type: Container
+---
+# --- ResourceQuota for Kafka namespace ---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: kafka-quota
+  namespace: kafka
+spec:
+  hard:
+    requests.cpu: "24"
+    requests.memory: "96Gi"
+    limits.cpu: "48"
+    limits.memory: "192Gi"
+    pods: "50"
+    persistentvolumeclaims: "20"
+---
+# --- LimitRange for Applications namespace ---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: applications
+spec:
+  limits:
+    - default:
+        cpu: "1"
+        memory: "2Gi"
+      defaultRequest:
+        cpu: "200m"
+        memory: "512Mi"
+      type: Container
+---
+# --- ResourceQuota for Applications namespace ---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: applications-quota
+  namespace: applications
+spec:
+  hard:
+    requests.cpu: "16"
+    requests.memory: "64Gi"
+    limits.cpu: "32"
+    limits.memory: "128Gi"
+    pods: "100"
+---
+# --- LimitRange for Monitoring namespace ---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: monitoring
+spec:
+  limits:
+    - default:
+        cpu: "2"
+        memory: "4Gi"
+      defaultRequest:
+        cpu: "250m"
+        memory: "512Mi"
+      type: Container

@@ -1,0 +1,13 @@
+# ============================================================
+# tfsec Custom Configuration
+# ============================================================
+severity_overrides:
+  AWS002: HIGH          # S3 bucket logging
+  AWS017: CRITICAL      # S3 bucket encryption
+  AWS018: CRITICAL      # S3 public access
+  AWS044: HIGH          # EKS API public access
+
+exclude:
+  - AWS009              # Allow internet gateways (needed for NAT)
+
+minimum_severity: MEDIUM

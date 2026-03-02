@@ -1,0 +1,75 @@
+# ============================================================
+# Strimzi Kafka Operator — Installation
+# ============================================================
+# Deploy Strimzi operator via Helm or apply this manifest
+# to install the operator in the kafka namespace.
+#
+# Helm alternative:
+#   helm repo add strimzi https://strimzi.io/charts/
+#   helm install strimzi strimzi/strimzi-kafka-operator -n kafka
+# ============================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: strimzi-cluster-operator
+  namespace: kafka
+  labels:
+    app: strimzi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: strimzi-cluster-operator
+  namespace: kafka
+  labels:
+    app: strimzi
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      name: strimzi-cluster-operator
+  template:
+    metadata:
+      labels:
+        name: strimzi-cluster-operator
+        app: strimzi
+    spec:
+      serviceAccountName: strimzi-cluster-operator
+      containers:
+        - name: strimzi-cluster-operator
+          image: quay.io/strimzi/operator:0.40.0
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: STRIMZI_NAMESPACE
+              value: "kafka"
+            - name: STRIMZI_FULL_RECONCILIATION_INTERVAL_MS
+              value: "120000"
+            - name: STRIMZI_OPERATION_TIMEOUT_MS
+              value: "300000"
+            - name: STRIMZI_DEFAULT_KAFKA_EXPORTER_GROUP_REGEX
+              value: ".*"
+            - name: STRIMZI_DEFAULT_KAFKA_EXPORTER_TOPIC_REGEX
+              value: ".*"
+            - name: STRIMZI_LOG_LEVEL
+              value: "INFO"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /healthy
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
