@@ -1,6 +1,14 @@
-# AI DevOps Framework - Python Dependencies
-click>=8.1.0
-jinja2>=3.1.0
+# Core
+click>=8.0
+jinja2>=3.0
 pyyaml>=6.0
-rich>=13.0.0
-jsonschema>=4.17.0
+rich>=13.0
+jsonschema>=4.0
+
+# LLM Providers
+openai>=1.0
+google-generativeai>=0.3
+
+# Utilities
+tiktoken>=0.5
+python-dotenv>=1.0

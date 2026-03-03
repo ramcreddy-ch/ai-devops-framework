@@ -1,208 +1,194 @@
-# 🚀 AI-Driven DevOps Framework
+# 🚀 AI DevOps Framework
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Terraform](https://img.shields.io/badge/Terraform-%3E%3D1.5-purple.svg)](https://www.terraform.io/)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-%3E%3D1.27-blue.svg)](https://kubernetes.io/)
-[![Python](https://img.shields.io/badge/Python-%3E%3D3.10-green.svg)](https://www.python.org/)
+> **LLM-Powered Infrastructure Generator** — Ask anything, get production-ready code.
 
-> **One prompt. Full infrastructure. Zero hassle.**
->
-> An intelligent DevOps code generation engine that transforms high-level prompts into production-ready infrastructure, CI/CD pipelines, Kafka clusters, security controls, and observability stacks.
+[![Terraform](https://img.shields.io/badge/Terraform-%3E%3D1.5-7B42BC?style=flat&logo=terraform)](https://terraform.io)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-1.29-326CE5?style=flat&logo=kubernetes)](https://kubernetes.io)
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python)](https://python.org)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
 
-## 🏗️ Architecture
+## What Is This?
+
+An AI-powered DevOps platform that generates **production-ready infrastructure code** from natural language prompts. Powered by **OpenAI GPT** or **Google Gemini**, it can:
+
+- **Answer any DevOps question** with concrete, expert-level responses
+- **Generate Terraform** for AWS, GCP, and Azure
+- **Generate Kubernetes** manifests, Helm values, and operator CRs
+- **Generate CI/CD pipelines** for Jenkins, GitHub Actions, and GitLab CI
+- **Analyze existing infrastructure** and suggest improvements
+- **Interactive chat mode** for multi-turn DevOps conversations
+
+## Quick Demo
+
+```bash
+# Ask a question and get a real answer
+python devops_engine.py ask --prompt "How do I set up HA Redis on Kubernetes?"
+
+# Generate infrastructure from a prompt
+python devops_engine.py generate --prompt "Create a Kafka cluster on AWS with EKS, monitoring, and GitHub Actions"
+
+# Interactive chat mode
+python devops_engine.py chat
+
+# Analyze existing infrastructure
+python devops_engine.py explain --dir ./infra/aws
+```
+
+## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                     AI DevOps Engine (CLI)                       │
-│                                                                  │
-│  Prompt ──► Parser ──► Template Engine ──► Validator ──► Output  │
-└──────────────┬───────────────────────────────────────────────────┘
-               │
-    ┌──────────┼──────────────────────────────────────┐
-    │          │          │          │         │       │
-    ▼          ▼          ▼          ▼         ▼       ▼
- ┌──────┐ ┌──────┐ ┌──────┐ ┌────────┐ ┌─────┐ ┌────────┐
- │Infra │ │ K8s  │ │Kafka │ │Pipelines│ │ Sec │ │Monitor │
- │(TF)  │ │      │ │      │ │ CI/CD  │ │     │ │        │
- └──────┘ └──────┘ └──────┘ └────────┘ └─────┘ └────────┘
-    │          │          │          │         │       │
-    ▼          ▼          ▼          ▼         ▼       ▼
- AWS/GCP   Helm     Strimzi   Jenkins    OPA    Prometheus
-  Azure    RBAC      MSK     GitHub CI  Trivy   Grafana
-           NetPol   KRaft    GitLab CI  Vault   ELK Stack
+  ┌──────────────────────────────────────────────────────────────┐
+  │                    AI DevOps Engine v2                        │
+  │                                                              │
+  │  ┌────────┐   ┌──────────────┐   ┌──────────────────────┐  │
+  │  │ Prompt │──▶│ Intent Parser│──▶│  LLM Provider        │  │
+  │  │ Input  │   │ (NLP + KW)   │   │  ┌────────────────┐  │  │
+  │  └────────┘   └──────────────┘   │  │ OpenAI GPT-4o  │  │  │
+  │                                   │  │ Google Gemini  │  │  │
+  │  ┌────────┐   ┌──────────────┐   │  └────────────────┘  │  │
+  │  │  Chat  │──▶│ Expert System│──▶│  ┌────────────────┐  │  │
+  │  │  Mode  │   │ Prompts (5)  │   │  │ Code Extractor │  │  │
+  │  └────────┘   └──────────────┘   │  └────────────────┘  │  │
+  │                                   └──────────┬───────────┘  │
+  │  ┌────────┐                                  │              │
+  │  │Explain │──▶ Analyze existing code ────────┘              │
+  │  └────────┘                                                 │
+  └──────────────────────────────┬───────────────────────────────┘
+                                 │ Generates / Answers
+                                 ▼
+  ┌──────────────────────────────────────────────────────────────┐
+  │  Output: Code Files OR Direct Expert Answers                 │
+  │                                                              │
+  │  Terraform │ K8s │ CI/CD │ Security │ Monitoring │ Answers  │
+  └──────────────────────────────────────────────────────────────┘
 ```
 
----
+## CLI Commands
 
-## ✨ Features
+| Command | Description |
+|---------|-------------|
+| `generate` | Generate infrastructure from a prompt (LLM or templates) |
+| `chat` | Interactive DevOps chat — ask anything |
+| `ask` | Single question → direct expert answer |
+| `explain` | Analyze existing infrastructure code |
+| `validate` | Validate generated infrastructure |
+| `analyze` | Preview what would be generated from a prompt |
 
-| Category | Capabilities |
-|----------|-------------|
-| **Infrastructure** | Terraform modules for AWS, GCP, Azure • VPC/VNet • EKS/GKE/AKS • IAM • S3/GCS |
-| **Kubernetes** | Namespaces • RBAC • Network Policies • Pod Security Standards |
-| **Kafka** | Strimzi on K8s • AWS MSK • KRaft mode • Topics, Users, ACLs • MirrorMaker2 DR |
-| **CI/CD** | Jenkins • GitHub Actions • GitLab CI • Multi-stage with security gates |
-| **Security** | tfsec • Checkov • Trivy • OPA/Rego policies • Vault integration |
-| **Observability** | Prometheus • Grafana dashboards • ELK logging • Alert rules |
+## Pre-Built Service Templates
 
----
+Even without an LLM API key, the framework includes **100+ production-ready template files**:
 
-## 📦 Repository Structure
+### Infrastructure (Terraform)
+
+| Service | AWS | GCP | Azure |
+|---------|-----|-----|-------|
+| Networking | VPC ✅ | VPC ✅ | VNet ✅ |
+| Kubernetes | EKS ✅ | GKE ✅ | AKS ✅ |
+| Kafka | MSK ✅ | Strimzi ✅ | Strimzi ✅ |
+| PostgreSQL | RDS ✅ | — | — |
+| Redis | ElastiCache ✅ | — | — |
+| Queues | SQS ✅ | — | — |
+| IAM | IRSA ✅ | Workload ID ✅ | Managed ID ✅ |
+| Storage | S3 ✅ | — | — |
+
+### Kubernetes Services
+
+| Service | Config Type |
+|---------|------------|
+| Kafka (Strimzi) | Operator + 6 CRs (cluster, topics, users, connect, mirror) |
+| Redis | Bitnami Helm (HA + Sentinel + TLS) |
+| PostgreSQL | CloudNativePG Operator (3-node, backup to S3) |
+| RabbitMQ | Cluster Operator (3-node, TLS, plugins) |
+| Nginx Ingress | Helm (HPA, NLB, HSTS, metrics) |
+
+### CI/CD Pipelines
+
+| Platform | Pipelines |
+|----------|----------|
+| Jenkins | Jenkinsfile (lint → scan → plan → approve → apply → deploy) |
+| GitHub Actions | 3 workflows: Terraform, Docker build, K8s deploy |
+| GitLab CI | Full 6-stage pipeline with SAST reporting |
+
+### DevSecOps
+
+| Tool | Integration |
+|------|------------|
+| tfsec | Terraform scanning in CI |
+| Checkov | CIS benchmark validation |
+| Trivy | Container + IaC scanning |
+| OPA/Rego | 4 policies (resource limits, no-privileged, registries, TF security) |
+| Vault | K8s Auth + Agent Injector |
+
+### Monitoring & Observability
+
+| Component | Config |
+|-----------|--------|
+| Prometheus | HA values + Kafka rules + Infra rules |
+| Grafana | 2 dashboards (Kafka overview, K8s cluster) |
+| Alertmanager | Slack + PagerDuty routing |
+| ELK | Elasticsearch + Kibana + Fluent Bit |
+
+## Setup
+
+```bash
+# Clone
+git clone https://github.com/ramcreddy-ch/ai-devops-framework.git
+cd ai-devops-framework
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Configure LLM (choose one)
+export OPENAI_API_KEY="sk-..."       # For OpenAI GPT
+export GOOGLE_API_KEY="AI..."        # For Google Gemini
+
+# Start chatting!
+python devops_engine.py chat
+```
+
+## Example Prompts
+
+```bash
+# Generate
+"Create a Kafka cluster on AWS with EKS, monitoring, and GitHub Actions CI/CD"
+"Deploy Redis and PostgreSQL on Kubernetes with HA and backups"
+"Set up a complete DevSecOps pipeline with security scanning"
+
+# Ask questions
+"How do I troubleshoot Kafka consumer lag?"
+"Compare EKS vs GKE vs AKS for production workloads"
+"What's the best way to handle secrets in Kubernetes?"
+
+# Analyze
+python devops_engine.py explain --dir ./my-infra  # Analyze any infrastructure
+```
+
+## Repository Structure
 
 ```
 ai-devops-framework/
-├── devops_engine.py          # CLI entry point
-├── config/
-│   └── defaults.yaml         # Default configuration
-├── templates/                # Jinja2 templates for all components
-├── infra/                    # Terraform root compositions
-│   ├── aws/                  # AWS infrastructure
-│   ├── gcp/                  # GCP infrastructure
-│   ├── azure/                # Azure infrastructure
-│   └── environments/         # Environment-specific tfvars
-├── modules/                  # Reusable Terraform modules
-│   ├── aws/                  # VPC, EKS, MSK, IAM, S3
-│   ├── gcp/                  # VPC, GKE, IAM
-│   └── azure/                # VNet, AKS, IAM
-├── k8s/                      # Kubernetes manifests
-│   ├── namespaces/           # Namespace definitions
-│   ├── rbac/                 # Roles and bindings
-│   ├── network-policies/     # Network segmentation
-│   ├── pod-security/         # Pod security standards
-│   └── kafka/                # Strimzi operator & CRs
-├── pipelines/                # CI/CD pipeline templates
-│   ├── jenkins/              # Jenkinsfile
-│   ├── github-actions/       # GitHub Actions workflows
-│   └── gitlab-ci/            # GitLab CI config
-├── security/                 # DevSecOps controls
-│   ├── opa-policies/         # Rego policies
-│   └── vault-config/         # Vault integration
-├── monitoring/               # Observability stack
-│   ├── prometheus/           # Prometheus config & rules
-│   ├── grafana/dashboards/   # Grafana dashboard JSON
-│   ├── alerting/             # Alert rules
-│   └── logging/              # ELK stack configs
-├── docs/                     # Documentation
-├── Makefile                  # Common operations
-└── requirements.txt          # Python dependencies
+├── devops_engine.py          ← Main CLI (v2 — LLM-powered)
+├── engine/                   ← LLM integration
+│   ├── llm_provider.py       ← OpenAI + Gemini abstraction
+│   └── prompts/              ← Expert system prompts (5 domains)
+├── config/defaults.yaml      ← All tunable parameters
+├── modules/                  ← Terraform modules
+│   ├── aws/ (vpc, eks, msk, iam, s3, rds, elasticache, sqs)
+│   ├── gcp/ (vpc, gke, iam)
+│   └── azure/ (vnet, aks, iam)
+├── infra/                    ← Root compositions + env configs
+├── k8s/                      ← Kubernetes manifests
+│   ├── kafka/strimzi/        ← 6 Strimzi CRs
+│   ├── services/             ← Redis, PostgreSQL, RabbitMQ, Nginx
+│   ├── namespaces/ │ rbac/ │ network-policies/ │ pod-security/
+├── pipelines/                ← CI/CD (Jenkins, GitHub Actions, GitLab)
+├── security/                 ← OPA, Vault, scanning configs
+├── monitoring/               ← Prometheus, Grafana, ELK, alerting
+└── docs/                     ← Architecture, quickstart, reference
 ```
 
----
+## License
 
-## 🚀 Quickstart
-
-### Prerequisites
-
-- Python 3.10+
-- Terraform >= 1.5
-- kubectl & Helm 3
-- Cloud CLI (aws-cli / gcloud / az)
-
-### 1. Clone & Install
-
-```bash
-git clone https://github.com/ramcreddy-ch/ai-devops-framework.git
-cd ai-devops-framework
-pip install -r requirements.txt
-```
-
-### 2. Generate Infrastructure
-
-```bash
-# Generate a complete Kafka platform on AWS with GitHub Actions CI/CD
-python devops_engine.py generate \
-  --prompt "Create a Kafka cluster on AWS with EKS, monitoring, and GitHub Actions CI/CD" \
-  --output ./my-kafka-platform
-
-# Generate Azure infrastructure with Jenkins
-python devops_engine.py generate \
-  --prompt "Deploy microservices on Azure AKS with Jenkins pipelines and full observability" \
-  --output ./my-azure-platform
-```
-
-### 3. Configure & Deploy
-
-```bash
-cd ./my-kafka-platform
-
-# Edit variables for your environment
-cp infra/environments/dev.tfvars my-vars.tfvars
-vim my-vars.tfvars
-
-# Deploy infrastructure
-make init ENV=dev
-make plan ENV=dev
-make apply ENV=dev
-
-# Deploy Kafka on Kubernetes
-make deploy-kafka
-
-# Setup monitoring
-make deploy-monitoring
-```
-
----
-
-## 🔧 Configuration
-
-Edit `config/defaults.yaml` to customize defaults:
-
-```yaml
-cloud_provider: aws
-region: us-east-1
-environment: dev
-
-kubernetes:
-  version: "1.29"
-  node_count: 3
-  node_type: t3.xlarge
-
-kafka:
-  brokers: 3
-  mode: kraft
-  replication_factor: 3
-  partitions: 12
-
-monitoring:
-  prometheus: true
-  grafana: true
-  elk: true
-```
-
----
-
-## 🛡️ Security Controls
-
-| Control | Tool | Stage |
-|---------|------|-------|
-| Terraform scanning | tfsec, Checkov | Pre-deploy |
-| Container scanning | Trivy | Build |
-| Policy enforcement | OPA/Rego | Deploy gate |
-| Secret management | HashiCorp Vault | Runtime |
-| SAST analysis | Semgrep | CI pipeline |
-
----
-
-## 📊 Monitoring Dashboards
-
-Pre-configured Grafana dashboards for:
-
-- **Kafka Cluster** — Broker health, consumer lag, partition distribution, throughput
-- **Kubernetes Cluster** — Node health, pod status, resource utilization
-- **CI/CD Pipelines** — Build duration, failure rates, deployment frequency
-
----
-
-## 🤝 Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## 📄 License
-
-This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
-
----
-
-> **Built by [Ram Chandra Chintala](https://github.com/ramcreddy-ch)** — Senior Platform & Streaming Engineer
+MIT License — see [LICENSE](LICENSE)

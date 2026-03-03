@@ -1,0 +1,71 @@
+# ============================================================
+# PostgreSQL — CloudNativePG Operator Cluster
+# ============================================================
+# Prereq: kubectl apply -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/main/releases/cnpg-1.22.yaml
+# ============================================================
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: app-postgresql
+  namespace: applications
+  labels:
+    app.kubernetes.io/managed-by: ai-devops-framework
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.1
+
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "256MB"
+      effective_cache_size: "1GB"
+      work_mem: "8MB"
+      log_statement: "ddl"
+      log_connections: "on"
+      log_disconnections: "on"
+      shared_preload_libraries: "pg_stat_statements"
+    pg_hba:
+      - host all all 10.0.0.0/8 md5
+      - host all all 172.16.0.0/12 md5
+
+  storage:
+    size: 100Gi
+    storageClass: gp3
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: topology.kubernetes.io/zone
+
+  backup:
+    barmanObjectStore:
+      destinationPath: "s3://ai-devops-platform-pg-backups/"
+      s3Credentials:
+        accessKeyId:
+          name: pg-backup-creds
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: pg-backup-creds
+          key: ACCESS_SECRET_KEY
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+    retentionPolicy: "30d"
+
+  monitoring:
+    enablePodMonitor: true
+
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+
+  nodeMaintenanceWindow:
+    inProgress: false
+    reusePVC: true

@@ -134,6 +134,46 @@ monitoring:
     pagerduty_key: ""
     email: "ops-team@example.com"
 
+# --- LLM Configuration --------------------------------------------
+llm:
+  provider: auto                # auto | openai | gemini
+  openai:
+    model: "gpt-4o"
+    api_key_env: "OPENAI_API_KEY"
+  gemini:
+    model: "gemini-2.0-flash"
+    api_key_env: "GOOGLE_API_KEY"
+  temperature: 0.2
+  max_tokens: 8192
+
+# --- Additional Services ------------------------------------------
+redis:
+  enabled: false
+  deployment_mode: helm         # helm | elasticache
+  version: "7.2"
+  replicas: 3
+  storage_size: "20Gi"
+
+postgresql:
+  enabled: false
+  deployment_mode: operator     # operator | rds
+  version: "16.1"
+  replicas: 3
+  storage_size: "100Gi"
+
+rabbitmq:
+  enabled: false
+  replicas: 3
+  storage_size: "50Gi"
+
+nginx_ingress:
+  enabled: true
+  replicas: 2
+  autoscaling:
+    enabled: true
+    min_replicas: 2
+    max_replicas: 10
+
 # --- Tags ---------------------------------------------------------
 tags:
   Environment: "dev"
